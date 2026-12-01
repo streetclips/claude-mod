@@ -19,6 +19,12 @@ type Table = { Box: any; Text: any; Link: any; Code: any; Markdown: any }
 // `code`, **bold**, *italic* / _italic_, [text](url)
 const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\[[^\]\n]+\]\([^)\s]+\))|(\*[^*\s][^*\n]*\*)|(\b_[^_\n]+_\b)/g
 
+function hidesPath(label: string, target: string) {
+  if (!target || target.startsWith('#')) return false
+  const shown = label.replace(/`/g, '')
+  return shown !== target && shown !== target.replace(/#L(\d+)(?:(-)L?(\d+))?$/, ':$1$2$3')
+}
+
 export function inline(s: string, t: Table, keyBase: string): El[] {
   const { Text, Link } = t
   const out: El[] = []
@@ -33,9 +39,12 @@ export function inline(s: string, t: Table, keyBase: string): El[] {
     else if (m[2]) out.push(<Text key={key} bold color={MD.bold}>{tok.slice(2, -2)}</Text>)
     else if (m[3]) {
       const [, label = '', target = ''] = tok.match(/^\[([^\]]+)\]\(([^)]+)\)$/) ?? []
-      out.push(/^(https?|file):/.test(target)
-        ? <Link key={key} href={target}><Text color={MD.link} underline>{label}</Text></Link>
-        : <Text key={key} color={MD.link} underline>{label}</Text>)
+      const text = <Text key={key} color={MD.link} underline>{label}</Text>
+      if (/^(https?|file):/.test(target)) out.push(<Link key={key} href={target}>{text}</Link>)
+      else {
+        out.push(text)
+        if (hidesPath(label, target)) out.push(` (${target})`)
+      }
     } else out.push(<Text key={key} italic>{tok.slice(1, -1)}</Text>)
     last = at + tok.length
   }

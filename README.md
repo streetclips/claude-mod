@@ -36,7 +36,7 @@ Then `/reload-plugins`. If the boxes do not change, restart Claude Code.
 ## What it does
 
 1. **Prompt and reply boxes.** Every message you send and every reply Claude writes is drawn in its own padded, coloured box.
-2. **Themed markdown.** Headings, `inline code`, **bold**, links, bullets and quotes each get a colour from the palette. Code blocks and tables keep Claude Code's own rendering.
+2. **Themed markdown.** Headings, `inline code`, **bold**, links, bullets and quotes each get a colour from the palette. A link to a file shows its path after the label (`readme (README.md#L3)`), so the terminal can open it. Code blocks and tables keep Claude Code's own rendering.
 3. **Turn footer.** Finish time, duration, input and output tokens, context change, tool count, and files changed with added and removed lines.
 4. **Narrator.** After each turn, Claude says out loud what it did, in the language it answered in, with the best free voice installed (Siri on macOS, OneCore on Windows, speech-dispatcher or espeak-ng on Linux). Toggle it with the speaker button (`󰕾` on, `󰖁` off; needs a Nerd Font) in the prompt footer or with `/narrator [on | off | stop]`. The setting survives across sessions.
 5. **Warm prompt cache (opt-in).** While you are away, it pings the conversation shortly before its prompt cache expires (55 minutes after the last request on the 1-hour cache, 4 minutes on the 5-minute one), so your next prompt reads the cache instead of writing it again. Each ping is one tool-less fork of the conversation (`$.model.fork`): it reads the cached prefix, answers `ok` and stays out of the transcript, where a dim line says how many tokens it read. It stops after a set number of pings, when you send a prompt (the count starts over at the end of that turn), or when a ping finds the cache already cold.
@@ -89,7 +89,7 @@ hooks/hooks.json
 ```
 claude --plugin-dir .      # try the working copy without installing it
 claude plugin validate .   # manifest and hook checks
-claude plugin test .       # 51 tests
+claude plugin test .       # 52 tests
 ```
 
 To change the colours, edit `PROMPT_BG` and `REPLY_BG` in `hooks/register.tsx` and `MD` in `hooks/markdown.tsx`. To ship a change, follow `CLAUDE.md`.

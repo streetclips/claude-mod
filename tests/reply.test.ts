@@ -158,6 +158,31 @@ test('code and tables indented under a list item nest under it, and summary html
   await ui.unmount()
 })
 
+test('a link to a file shows its path after the label, unless the label is the path', async ($) => {
+  const cases: [string, string][] = [
+    ['See [readme](README.md#L3).', 'See readme (README.md#L3).'],
+    ['See [markdown.tsx](hooks/markdown.tsx) now.', 'See markdown.tsx (hooks/markdown.tsx) now.'],
+    ['- In [the palette](hooks/palette.ts)', '•In the palette (hooks/palette.ts)'],
+    ['# About [readme](README.md)', 'About readme (README.md)'],
+    ['See [src/a.ts](src/a.ts).', 'See src/a.ts.'],
+    ['See [`src/a.ts`](src/a.ts).', 'See `src/a.ts`.'],
+    ['See [src/a.ts:3](src/a.ts#L3).', 'See src/a.ts:3.'],
+    ['See [src/a.ts:3-13](src/a.ts#L3-L13).', 'See src/a.ts:3-13.'],
+    ['See [above](#usage).', 'See above.'],
+    ['See [docs](https://example.com/docs).', 'See docs.'],
+  ]
+  const textOf = (node: any): string => typeof node === 'string' ? node : (node?.children ?? []).map(textOf).join('')
+  for (const [text, shown] of cases) {
+    const ui = await $.ui.mount({
+      plugin: 'alejandrocantero-claude-mod', surface: 'terminal', component: 'AssistantMessage', requestId: `link-${text}`,
+      viewport: { columns: 100, rows: 40 },
+      props: { text, isFirstOfReply: true },
+    } as any)
+    expect(textOf(await ui.drawn())).toBe(shown)
+    await ui.unmount()
+  }
+})
+
 test('a path in a reply stays text, with no button or link, and a web link stays a link', async ($) => {
   const ui = await $.ui.mount({
     plugin: 'alejandrocantero-claude-mod', surface: 'terminal', component: 'AssistantMessage', requestId: 'paths',

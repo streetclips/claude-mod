@@ -64,7 +64,7 @@ export const register: Register = (on, options) => {
     const t = $.ui.resolve(e)
     const { Box } = t
     return (
-      <Box backgroundColor={PALETTE.background} paddingX={2} paddingY={1} marginTop={1}>
+      <Box backgroundColor={PALETTE.replyBackground} paddingX={2} paddingY={1} marginTop={1}>
         {renderMarkdown(e.props.text, t)}
       </Box>
     )

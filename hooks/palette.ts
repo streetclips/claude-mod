@@ -1,6 +1,6 @@
 // Theme palette
 export const PALETTE = {
-  background: '#282a36',
+  replyBackground: '#191a21',
   currentLine: '#44475a',
   foreground: '#f8f8f2',
   comment: '#6272a4',

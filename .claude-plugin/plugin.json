@@ -1,8 +1,8 @@
 {
   "name": "alejandrocantero-claude-mod",
   "displayName": "alejandrocantero.dev/claude-mod",
-  "version": "0.30.1",
-  "description": "A themed terminal interface for Claude Code by Alejandro Cantero (alejandrocantero.dev): padded prompt/reply boxes, coloured markdown, clickable file paths, a turn footer and an optional spoken narrator.",
+  "version": "0.31.0",
+  "description": "A themed terminal interface for Claude Code by Alejandro Cantero (alejandrocantero.dev): padded prompt/reply boxes, coloured markdown, a turn footer and an optional spoken narrator.",
   "types": "./types/index.d.ts",
   "userConfig": {
     "narratorVoice": {

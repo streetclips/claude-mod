@@ -31,31 +31,29 @@ test('blank lines inside a fence reach the code element as a space, so they keep
   await ui.unmount()
 })
 
-test('details start collapsed and a press opens them', async ($) => {
+test('a details shows its summary and its body, with nothing to press', async ($) => {
   const ui = await $.ui.mount({
     plugin: 'alejandrocantero-claude-mod', surface: 'terminal', component: 'AssistantMessage', requestId: 'm3',
     viewport: { columns: 100, rows: 40 },
-    props: { text: 'Intro\n<details>\n<summary>More</summary>\nHidden **body**\n</details>', isFirstOfReply: true },
+    props: { text: 'Intro\n<details>\n<summary>More</summary>\nNested **body**\n</details>', isFirstOfReply: true },
   } as any)
-  expect(await ui.find({ type: 'Text', text: /More/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /Hidden/ })).toBeFalsy()
-  await ui.press({ key: 'details-0' })
-  expect(await ui.find({ type: 'Text', text: /Hidden/ })).toBeTruthy()
-  await ui.press({ key: 'details-0' })
-  expect(await ui.find({ type: 'Text', text: /Hidden/ })).toBeFalsy()
+  expect((await ui.find({ type: 'Text', text: /More/ }))?.props.bold).toBe(true)
+  expect(await ui.find({ type: 'Text', text: /Nested/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /<\/?(details|summary)|[▸▾]/ })).toBeFalsy()
+  expect(await ui.find({ type: 'Button' })).toBeFalsy()
   await ui.unmount()
 })
 
-test('details with attributes, capitals, inline tags or inside a list still collapse and open', async ($) => {
+test('details with attributes, capitals, inline tags or inside a list still show their summary and body', async ($) => {
   const cases: [string, string][] = [
-    ['attributes', '<details open>\n<summary>More</summary>\nHidden body\n</details>'],
-    ['capitals', '<DETAILS>\n<SUMMARY>More</SUMMARY>\nHidden body\n</DETAILS>'],
-    ['inline open', 'Intro <details>\n<summary>More</summary>\nHidden body\n</details>'],
-    ['text after the close', '<details>\n<summary>More</summary>\nHidden body\n</details> After'],
-    ['inside a list item', '1. Item\n   <details>\n   <summary>More</summary>\n   Hidden body\n   </details>'],
-    ['summary with attributes', '<details>\n<summary class="x">More</summary>\nHidden body\n</details>'],
-    ['all on one line', '<details><summary>More</summary>Hidden body</details>'],
-    ['carriage returns', 'Intro\r\n<details>\r\n<summary>More</summary>\r\nHidden body\r\n</details>'],
+    ['attributes', '<details open>\n<summary>More</summary>\nNested body\n</details>'],
+    ['capitals', '<DETAILS>\n<SUMMARY>More</SUMMARY>\nNested body\n</DETAILS>'],
+    ['inline open', 'Intro <details>\n<summary>More</summary>\nNested body\n</details>'],
+    ['text after the close', '<details>\n<summary>More</summary>\nNested body\n</details> After'],
+    ['inside a list item', '1. Item\n   <details>\n   <summary>More</summary>\n   Nested body\n   </details>'],
+    ['summary with attributes', '<details>\n<summary class="x">More</summary>\nNested body\n</details>'],
+    ['all on one line', '<details><summary>More</summary>Nested body</details>'],
+    ['carriage returns', 'Intro\r\n<details>\r\n<summary>More</summary>\r\nNested body\r\n</details>'],
   ]
   for (const [name, text] of cases) {
     const ui = await $.ui.mount({
@@ -63,30 +61,41 @@ test('details with attributes, capitals, inline tags or inside a list still coll
       viewport: { columns: 100, rows: 40 },
       props: { text, isFirstOfReply: true },
     } as any)
-    expect(await ui.find({ type: 'Text', text: /<details|<DETAILS|<summary|<SUMMARY/ })).toBeFalsy()
-    expect(await ui.find({ type: 'Text', text: /Hidden body/ })).toBeFalsy()
-    await ui.press({ key: 'details-0' })
-    expect(await ui.find({ type: 'Text', text: /Hidden body/ })).toBeTruthy()
+    expect(await ui.find({ type: 'Text', text: /<\/?(details|summary)/i })).toBeFalsy()
+    expect((await ui.find({ type: 'Text', text: /More/ }))?.props.bold).toBe(true)
+    expect(await ui.find({ type: 'Text', text: /Nested body/ })).toBeTruthy()
     await ui.unmount()
   }
 })
 
-test('a details inside another numbers after it and opens on its own', async ($) => {
+test('a details inside another shows both summaries and the body', async ($) => {
   const ui = await $.ui.mount({
     plugin: 'alejandrocantero-claude-mod', surface: 'terminal', component: 'AssistantMessage', requestId: 'nested-details',
     viewport: { columns: 100, rows: 40 },
     props: {
-      text: '<details>\n<summary>Outer</summary>\n\n<details>\n<summary>Inner</summary>\nHidden body\n</details>\n\n</details>',
+      text: '<details>\n<summary>Outer</summary>\n\n<details>\n<summary>Inner</summary>\nNested body\n</details>\n\n</details>',
       isFirstOfReply: true,
     },
   } as any)
-  expect(await ui.find({ type: 'Text', text: /Hidden body/ })).toBeFalsy()
-  await ui.press({ key: 'details-0' })
-  expect(await ui.find({ type: 'Text', text: /Hidden body/ })).toBeFalsy()
-  await ui.press({ key: 'details-1' })
-  expect(await ui.find({ type: 'Text', text: /Hidden body/ })).toBeTruthy()
-  await ui.press({ key: 'details-1' })
-  expect(await ui.find({ type: 'Text', text: /Hidden body/ })).toBeFalsy()
+  expect((await ui.find({ type: 'Text', text: /Outer/ }))?.props.bold).toBe(true)
+  expect((await ui.find({ type: 'Text', text: /Inner/ }))?.props.bold).toBe(true)
+  expect(await ui.find({ type: 'Text', text: /Nested body/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /<\/?(details|summary)/ })).toBeFalsy()
+  await ui.unmount()
+})
+
+test('blank lines inside a details keep its paragraphs apart and stay in its code', async ($) => {
+  const ui = await $.ui.mount({
+    plugin: 'alejandrocantero-claude-mod', surface: 'terminal', component: 'AssistantMessage', requestId: 'blank-details',
+    viewport: { columns: 100, rows: 40 },
+    props: {
+      text: '<details>\n<summary>More</summary>\n\nFirst.\n\nSecond.\n\n```\nA\n\nB\n```\n\n</details>',
+      isFirstOfReply: true,
+    },
+  } as any)
+  expect(await ui.find({ type: 'Text', text: /^First\.$/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^Second\.$/ })).toBeTruthy()
+  expect((await ui.find({ type: 'Code' }))?.props.source).toBe('A\n \nB')
   await ui.unmount()
 })
 
@@ -101,7 +110,7 @@ test('a details tag mid-sentence stays text, alone or between backticks', async 
       viewport: { columns: 100, rows: 40 },
       props: { text, isFirstOfReply: true },
     } as any)
-    expect(await ui.find({ type: 'Button' })).toBeFalsy()
+    expect(await ui.find({ type: 'Text', text: /^Details$/ })).toBeFalsy()
     expect(await ui.find({ type: 'Text', text: /<details>/ })).toBeTruthy()
     await ui.unmount()
   }
@@ -112,14 +121,14 @@ test('a details tag inside an inline code span stays text', async ($) => {
     plugin: 'alejandrocantero-claude-mod', surface: 'terminal', component: 'AssistantMessage', requestId: 'inline-code-details',
     viewport: { columns: 100, rows: 40 },
     props: {
-      text: 'Si los `<details>` siguen saliendo sin caja, reinicia.\n\n<details>\n<summary>More</summary>\nHidden body\n</details>',
+      text: 'Si los `<details>` siguen saliendo sin caja, reinicia.\n\n<details>\n<summary>More</summary>\nNested body\n</details>',
       isFirstOfReply: true,
     },
   } as any)
-  expect(await ui.find({ type: 'Text', text: /<details>/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /Hidden body/ })).toBeFalsy()
-  await ui.press({ key: 'details-0' })
-  expect(await ui.find({ type: 'Text', text: /Hidden body/ })).toBeTruthy()
+  expect((await ui.findAll({ type: 'Text', text: /<details>/ })).length).toBeGreaterThan(0)
+  expect(await ui.find({ type: 'Text', text: /<\/details>|<summary>/ })).toBeFalsy()
+  expect((await ui.find({ type: 'Text', text: /More/ }))?.props.bold).toBe(true)
+  expect(await ui.find({ type: 'Text', text: /Nested body/ })).toBeTruthy()
   await ui.unmount()
 })
 
@@ -130,7 +139,7 @@ test('details tags inside a fenced code block are left as code', async ($) => {
     props: { text: '```html\n<details>\n<summary>More</summary>\n</details>\n```', isFirstOfReply: true },
   } as any)
   expect(await ui.find({ type: 'Code', text: /<details>/ })).toBeTruthy()
-  expect(await ui.find({ type: 'Button' })).toBeFalsy()
+  expect(await ui.find({ type: 'Text', text: /More/ })).toBeFalsy()
   await ui.unmount()
 })
 
@@ -144,8 +153,24 @@ test('code and tables indented under a list item nest under it, and summary html
     },
   } as any)
   expect(await ui.find({ type: 'Text', text: /<b>/ })).toBeFalsy()
-  await ui.press({ key: 'details-0' })
   expect(await ui.find({ type: 'Text', text: /```/ })).toBeFalsy()
   expect(await ui.find({ type: 'Text', text: /\|---/ })).toBeFalsy()
+  await ui.unmount()
+})
+
+test('a path in a reply stays text, with no button or link, and a web link stays a link', async ($) => {
+  const ui = await $.ui.mount({
+    plugin: 'alejandrocantero-claude-mod', surface: 'terminal', component: 'AssistantMessage', requestId: 'paths',
+    viewport: { columns: 100, rows: 40 },
+    props: {
+      text: '# In `README.md`\n\nSee hooks/markdown.tsx:12, `README.md:3` and [docs](https://example.com/docs).\n\n- At `hooks/register.tsx`',
+      isFirstOfReply: true,
+    },
+  } as any)
+  expect(await ui.find({ type: 'Button' })).toBeFalsy()
+  expect(await ui.find({ type: 'Text', text: /See hooks\/markdown\.tsx:12, / })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /^README\.md:3$/ })).toBeTruthy()
+  const links = await ui.findAll({ type: 'Link' })
+  expect(links.map(link => link.props.href)).toEqual(['https://example.com/docs'])
   await ui.unmount()
 })

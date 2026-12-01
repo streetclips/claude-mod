@@ -1,5 +1,4 @@
 export type FileChange = { added: number; removed: number }
-export type FileRef = { path: string; kind: 'file' | 'dir'; line?: string; column?: string }
 export type TurnStats = {
   inputTokens: number
   outputTokens: number
@@ -16,8 +15,6 @@ declare module 'claude-code' {
       seenEffort: Record<string, string>
       quickTick: number
       turns: Record<string, TurnStats>
-      openDetails: StateFamily<number[]>
-      fileRefs: StateFamily<{ text: string; refs: Record<string, FileRef> }>
     }
   }
 }

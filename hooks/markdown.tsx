@@ -1,7 +1,6 @@
 // A small markdown renderer with our own colours, for replies.
 // Tables fall back to the engine's Markdown element.
 
-import { fileUrl, PLAIN_REF, type FileRef } from './file-links'
 import { PALETTE } from './palette'
 
 export const MD: Record<'code' | 'bold' | 'heading' | 'link' | 'bullet' | 'quote' | 'rule', string> = {
@@ -15,86 +14,33 @@ export const MD: Record<'code' | 'bold' | 'heading' | 'link' | 'bullet' | 'quote
 }
 
 type El = any
-export type Files = { refs: Record<string, FileRef>; open: (ref: FileRef) => Promise<void>; count: number }
-type Table = { Box: any; Text: any; Link: any; Code: any; Markdown: any; Button: any; files?: Files }
-export type Details = { open: number[]; toggle: (index: number) => void }
-type Run = { text: string; style?: Record<string, unknown>; href?: string; file?: FileRef }
+type Table = { Box: any; Text: any; Link: any; Code: any; Markdown: any }
 
 // `code`, **bold**, *italic* / _italic_, [text](url)
 const INLINE = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\[[^\]\n]+\]\([^)\s]+\))|(\*[^*\s][^*\n]*\*)|(\b_[^_\n]+_\b)/g
 
-function runs(s: string, t: Table): Run[] {
-  const out: Run[] = []
-  let last = 0
-  const emit = (from: number, to: number) => {
-    let at = from
-    if (to <= from) return
-    for (const m of s.slice(from, to).matchAll(PLAIN_REF)) {
-      const start = from + (m.index ?? 0)
-      const file = t.files?.refs[m[0]]
-      if (!file) continue
-      if (start > at) out.push({ text: s.slice(at, start) })
-      out.push({ text: m[0], style: { color: MD.link }, file, href: fileUrl(file.path) })
-      at = start + m[0].length
-    }
-    if (to > at) out.push({ text: s.slice(at, to) })
-  }
-  for (const m of s.matchAll(INLINE)) {
-    const at = m.index ?? 0
-    emit(last, at)
-    const tok = m[0]
-    if (m[1]) {
-      const code = tok.slice(1, -1)
-      const file = t.files?.refs[code]
-      out.push({ text: code, style: { color: MD.code }, file, href: file && fileUrl(file.path) })
-    } else if (m[2]) out.push({ text: tok.slice(2, -2), style: { bold: true, color: MD.bold } })
-    else if (m[3]) {
-      const [, label = '', target = ''] = tok.match(/^\[([^\]]+)\]\(([^)]+)\)$/) ?? []
-      const file = t.files?.refs[target]
-      const href = /^(https?|file):/.test(target) ? target : file && fileUrl(file.path)
-      out.push({ text: label, style: { color: MD.link, underline: true }, file, href })
-    } else out.push({ text: tok.slice(1, -1), style: { italic: true } })
-    last = at + tok.length
-  }
-  emit(last, s.length)
-  return out
-}
-
 export function inline(s: string, t: Table, keyBase: string): El[] {
   const { Text, Link } = t
-  return runs(s, t).map((r, k) => {
-    const key = `${keyBase}-${k}`
-    if (!r.style) return r.text
-    return r.href
-      ? <Link key={key} href={r.href}><Text {...r.style}>{r.text}</Text></Link>
-      : <Text key={key} {...r.style}>{r.text}</Text>
-  })
-}
-
-// a Button cannot sit inside a Text: a line naming files is laid out word by word, each file a Button
-function flow(s: string, t: Table, keyBase: string): El {
-  const { Box, Text, Link, Button } = t
-  const all = runs(s, t)
-  const files = t.files
-  if (!files || !all.some(r => r.file)) return <Text>{inline(s, t, keyBase)}</Text>
-  const items: El[] = []
-  all.forEach((r, k) => {
-    const key = `${keyBase}-${k}`
-    const file = r.file
-    if (file) {
-      items.push(
-        <Button key={`file-${files.count++}`} plain onPress={() => files.open(file)}>
-          <Text {...r.style}>{r.text}</Text>
-        </Button>,
-      )
-    } else if (r.href) items.push(<Text key={key}><Link href={r.href}><Text {...r.style}>{r.text}</Text></Link></Text>)
-    else {
-      for (const [w, word] of (r.text.match(/\s*\S+\s*|\s+/g) ?? []).entries()) {
-        items.push(<Text key={`${key}-${w}`} {...r.style}>{word}</Text>)
-      }
-    }
-  })
-  return <Box flexDirection="row" flexWrap="wrap">{items}</Box>
+  const out: El[] = []
+  let last = 0
+  let k = 0
+  for (const m of s.matchAll(INLINE)) {
+    const at = m.index ?? 0
+    if (at > last) out.push(s.slice(last, at))
+    const tok = m[0]
+    const key = `${keyBase}-${k++}`
+    if (m[1]) out.push(<Text key={key} color={MD.code}>{tok.slice(1, -1)}</Text>)
+    else if (m[2]) out.push(<Text key={key} bold color={MD.bold}>{tok.slice(2, -2)}</Text>)
+    else if (m[3]) {
+      const [, label = '', target = ''] = tok.match(/^\[([^\]]+)\]\(([^)]+)\)$/) ?? []
+      out.push(/^(https?|file):/.test(target)
+        ? <Link key={key} href={target}><Text color={MD.link} underline>{label}</Text></Link>
+        : <Text key={key} color={MD.link} underline>{label}</Text>)
+    } else out.push(<Text key={key} italic>{tok.slice(1, -1)}</Text>)
+    last = at + tok.length
+  }
+  if (last < s.length) out.push(s.slice(last))
+  return out
 }
 
 const LIST_ITEM = /^\s*([-*+]|\d+[.)])\s+/
@@ -148,13 +94,8 @@ export const htmlToMarkdown = (s: string) => s
   .replace(/<\/?code>/gi, '`')
   .replace(/<\/?[a-z][^>]*>/gi, '')
 
-export function renderMarkdown(
-  src: string,
-  t: Table,
-  details: Details = { open: [], toggle: () => {} },
-  count: { n: number } = { n: 0 },
-): El {
-  const { Box, Text, Code, Markdown, Button } = t
+export function renderMarkdown(src: string, t: Table): El {
+  const { Box, Text, Code, Markdown } = t
   const lines = splitTags(src.replace(/\s+$/, ''))
   const blocks: El[] = []
   let i = 0
@@ -180,7 +121,7 @@ export function renderMarkdown(
       continue
     }
 
-    // <details><summary>…</summary> … </details>, collapsed until pressed
+    // <details><summary>…</summary> … </details>: the summary in bold, the body indented under it
     if (DETAILS_OPEN.test(line)) {
       const body: string[] = []
       let summary = ''
@@ -188,23 +129,18 @@ export function renderMarkdown(
       let depth = 1
       i++
       while (true) {
-        const s = rest.match(/^\s*<summary[^>]*>([\s\S]*?)<\/summary\s*>(.*)$/i)
+        const s = rest.match(/^\s*<summary[^>]*>([\s\S]*?)<\/summary\s*>([\s\S]*)$/i)
         if (!summary && s) { summary = (s[1] ?? '').trim(); rest = s[2] ?? '' }
         depth += (rest.match(/<details[^>]*>/gi) ?? []).length - (rest.match(/<\/details\s*>/gi) ?? []).length
         if (depth <= 0) { body.push(rest.replace(/<\/details\s*>\s*$/i, '')); break }
-        if (rest.trim()) body.push(rest)
+        body.push(rest)
         if (i >= lines.length) break
         rest = lines[i++] ?? ''
       }
-      const index = count.n++
-      const isOpen = details.open.includes(index)
       push(
         <Box flexDirection="column">
-          <Button key={`details-${index}`} plain onPress={() => details.toggle(index)}>
-            <Text color={MD.bullet}>{isOpen ? '▾ ' : '▸ '}</Text>
-            <Text bold>{inline(htmlToMarkdown(summary) || 'Details', t, `s${index}`)}</Text>
-          </Button>
-          {isOpen ? <Box paddingLeft={2} marginTop={1}>{renderMarkdown(body.join('\n'), t, details, count)}</Box> : null}
+          <Text bold>{inline(htmlToMarkdown(summary) || 'Details', t, `s${i}`)}</Text>
+          <Box paddingLeft={2} marginTop={1}>{renderMarkdown(body.join('\n'), t)}</Box>
         </Box>,
       )
       continue
@@ -288,8 +224,8 @@ export function renderMarkdown(
             <Box key={`li${i}`} flexDirection="row" paddingLeft={depth * 2}>
               <Box width={marker.length + 1} flexShrink={0}><Text color={MD.bullet}>{marker}</Text></Box>
               <Box flexGrow={1} flexShrink={1} flexDirection="column">
-                {flow(text, t, `li${i}`)}
-                {child.length ? <Box marginTop={1}>{renderMarkdown(child.map(x => x.slice(cut)).join('\n'), t, details, count)}</Box> : null}
+                <Text>{inline(text, t, `li${i}`)}</Text>
+                {child.length ? <Box marginTop={1}>{renderMarkdown(child.map(x => x.slice(cut)).join('\n'), t)}</Box> : null}
               </Box>
             </Box>,
           )
@@ -307,7 +243,7 @@ export function renderMarkdown(
       para.push(l.trim())
       i++
     }
-    push(flow(para.join(' '), t, `p${i}`))
+    push(<Text>{inline(para.join(' '), t, `p${i}`)}</Text>)
   }
 
   return <Box flexDirection="column">{blocks}</Box>
